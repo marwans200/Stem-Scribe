@@ -1,0 +1,25 @@
+[project]
+name = "stemscribe"
+version = "0.1.0"
+description = "Local ML instrument separator and sheet music transcriber with native desktop UI"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "torch>=2.1",
+    "torchaudio>=2.1",
+    "demucs>=4.1.0",
+    "basic-pitch==0.4.0",
+    "onnxruntime>=1.16",
+    "numpy==1.26.4",
+    "scipy>=1.10",
+    "librosa>=0.10",
+    "pretty-midi>=0.2.9",
+    "resampy>=0.2.2,<0.4.3",
+    "soundfile>=0.12",
+    "imageio-ffmpeg>=0.4",
+    "music21>=9.1",
+    "verovio>=4.0",
+    "PySide6>=6.6",
+]
+
+[project.scripts]
+stemscribe = "stemscribe.main:main"
