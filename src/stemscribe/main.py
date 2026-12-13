@@ -148,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         from stemscribe.gui import StemScribeWindow
 
         app = QtWidgets.QApplication(sys.argv)
+        app.setStyle("Fusion")
         app.setApplicationName("StemScribe")
         initial_audio = Path(args.audio) if args.audio else None
         window = StemScribeWindow(initial_audio=initial_audio)

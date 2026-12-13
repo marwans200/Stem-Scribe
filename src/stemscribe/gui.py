@@ -25,149 +25,177 @@ AUDIO_EXTENSIONS = {".mp3", ".wav", ".flac", ".m4a", ".ogg", ".aac", ".wma", ".o
 
 YELLOW_BLACK_STYLESHEET = """
 QMainWindow, QWidget {
-    background-color: #09090b;
-    color: #f4f4f5;
+    background-color: #000000;
+    color: #ffff5e;
     font-family: "Segoe UI", Arial, sans-serif;
     font-size: 13px;
 }
+QLabel {
+    background-color: transparent;
+    color: #ffff5e;
+}
 QGroupBox {
-    background-color: #121216;
-    border: 1px solid #352e16;
-    border-radius: 8px;
+    background-color: #000000;
+    border: 2px solid #ffff5e;
+    border-radius: 0px;
     margin-top: 12px;
     padding: 12px 10px 10px 10px;
-    font-weight: 600;
-    color: #facc15;
+    font-weight: 700;
+    color: #ffff5e;
 }
 QGroupBox::title {
     subcontrol-origin: margin;
+    background-color: #000000;
     left: 10px;
     padding: 0 6px;
 }
 QLineEdit, QComboBox, QPlainTextEdit, QTableWidget {
-    background-color: #0d0d10;
-    border: 1px solid #352e16;
-    border-radius: 6px;
+    background-color: #000000;
+    border: 1px solid #ffff5e;
+    border-radius: 0px;
     padding: 6px 8px;
-    color: #f4f4f5;
-    selection-background-color: #eab308;
-    selection-color: #09090b;
+    color: #ffffff;
+    selection-background-color: #ffff5e;
+    selection-color: #000000;
+}
+QComboBox QAbstractItemView {
+    background-color: #000000;
+    color: #ffff5e;
+    border: 1px solid #ffff5e;
+    selection-background-color: #ffff5e;
+    selection-color: #000000;
 }
 QComboBox::drop-down {
     border: none;
     width: 22px;
 }
 QPushButton {
-    background-color: #1c1c22;
-    border: 1px solid #453c1b;
-    border-radius: 6px;
+    background-color: #000000;
+    border: 1px solid #ffff5e;
+    border-radius: 0px;
     padding: 7px 12px;
-    color: #f4f4f5;
-    font-weight: 500;
+    color: #ffff5e;
+    font-weight: 600;
 }
 QPushButton:hover {
-    background-color: #272418;
-    border-color: #facc15;
-    color: #fef08a;
+    background-color: #ffff5e;
+    color: #000000;
 }
 QPushButton:disabled {
-    background-color: #131317;
-    color: #52525b;
-    border-color: #27272a;
+    background-color: #000000;
+    color: #555533;
+    border-color: #444422;
 }
 QPushButton#primaryBtn {
-    background-color: #facc15;
-    border-color: #fde047;
-    color: #09090b;
+    background-color: #ffff5e;
+    border: 2px solid #ffff5e;
+    color: #000000;
     font-weight: 700;
     padding: 10px 14px;
 }
 QPushButton#primaryBtn:hover {
-    background-color: #fde047;
-    color: #09090b;
+    background-color: #ffffff;
+    border-color: #ffffff;
+    color: #000000;
 }
 QPushButton#primaryBtn:disabled {
-    background-color: #3f3818;
-    color: #71717a;
-    border-color: #3f3818;
+    background-color: #2a2a12;
+    color: #777733;
+    border-color: #444422;
 }
 QPushButton#dangerBtn {
-    background-color: #451a1d;
-    border-color: #7f1d1d;
-    color: #fecaca;
+    background-color: #000000;
+    border: 1px solid #ff5e5e;
+    color: #ff5e5e;
 }
 QPushButton#dangerBtn:hover {
-    background-color: #5c2125;
+    background-color: #ff5e5e;
+    color: #000000;
 }
 QTabWidget::pane {
-    border: 1px solid #352e16;
-    border-radius: 8px;
-    background-color: #111115;
+    border: 2px solid #ffff5e;
+    border-radius: 0px;
+    background-color: #000000;
     top: -1px;
 }
 QTabBar::tab {
-    background-color: #141418;
-    border: 1px solid #2e2918;
+    background-color: #000000;
+    border: 1px solid #ffff5e;
     border-bottom: none;
-    border-top-left-radius: 6px;
-    border-top-right-radius: 6px;
+    border-radius: 0px;
     padding: 8px 16px;
     margin-right: 4px;
-    color: #a1a1aa;
+    color: #ffff5e;
+    font-weight: 600;
 }
 QTabBar::tab:selected {
-    background-color: #111115;
-    border-color: #facc15;
-    color: #facc15;
+    background-color: #ffff5e;
+    border-color: #ffff5e;
+    color: #000000;
     font-weight: 700;
 }
 QProgressBar {
-    background-color: #0d0d10;
-    border: 1px solid #352e16;
-    border-radius: 6px;
+    background-color: #000000;
+    border: 1px solid #ffff5e;
+    border-radius: 0px;
     text-align: center;
     height: 18px;
-    color: #facc15;
-    font-weight: 600;
+    color: #ffffff;
+    font-weight: 700;
 }
 QProgressBar::chunk {
-    background-color: #eab308;
-    border-radius: 5px;
+    background-color: #ffff5e;
+    border-radius: 0px;
 }
 QHeaderView::section {
-    background-color: #18181d;
-    color: #facc15;
+    background-color: #ffff5e;
+    color: #000000;
     border: none;
-    border-bottom: 1px solid #352e16;
+    border-right: 1px solid #000000;
     padding: 6px;
-    font-weight: 600;
+    font-weight: 700;
 }
 QSlider::groove:horizontal {
     height: 6px;
-    background: #27272a;
-    border-radius: 3px;
+    background: #000000;
+    border: 1px solid #ffff5e;
+    border-radius: 0px;
 }
 QSlider::sub-page:horizontal {
-    background: #eab308;
-    border-radius: 3px;
+    background: #ffff5e;
+    border-radius: 0px;
 }
 QSlider::handle:horizontal {
-    background: #facc15;
+    background: #ffff5e;
+    border: 1px solid #000000;
     width: 14px;
     height: 14px;
-    margin: -4px 0;
-    border-radius: 7px;
+    margin: -5px 0;
+    border-radius: 0px;
+}
+QCheckBox {
+    color: #ffffff;
 }
 QCheckBox::indicator {
     width: 15px;
     height: 15px;
-    border-radius: 3px;
-    border: 1px solid #524822;
-    background-color: #0d0d10;
+    border-radius: 0px;
+    border: 1px solid #ffff5e;
+    background-color: #000000;
 }
 QCheckBox::indicator:checked {
-    background-color: #facc15;
-    border-color: #fde047;
+    background-color: #ffff5e;
+    border-color: #ffff5e;
+}
+QScrollBar:vertical, QScrollBar:horizontal {
+    background: #000000;
+    border: 1px solid #333318;
+    width: 12px;
+    height: 12px;
+}
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
+    background: #ffff5e;
+    min-height: 20px;
 }
 """
 
@@ -324,6 +352,7 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         self._seeking = False
 
         self._build_ui()
+        self.setWindowIcon(self._make_checker_icon())
         self.setStyleSheet(YELLOW_BLACK_STYLESHEET)
         self._refresh_saved_projects()
 
@@ -570,7 +599,7 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         lay.addWidget(saved_box)
 
         self.summary_lbl = QtWidgets.QLabel("No song processed or loaded yet.")
-        self.summary_lbl.setStyleSheet("font-size: 14px; font-weight: 600; color: #facc15;")
+        self.summary_lbl.setStyleSheet("font-size: 14px; font-weight: 700; color: #ffff5e;")
         lay.addWidget(self.summary_lbl)
 
         player_box = QtWidgets.QGroupBox("Stem Audio Player")
@@ -687,7 +716,7 @@ class StemScribeWindow(QtWidgets.QMainWindow):
 
         self.score_scroll = QtWidgets.QScrollArea()
         self.score_scroll.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-        self.score_scroll.setStyleSheet("background-color: #18181d; border-radius: 8px;")
+        self.score_scroll.setStyleSheet("background-color: #000000; border: 1px solid #ffff5e;")
         self.svg_widget = QtSvgWidgets.QSvgWidget()
         self.svg_widget.setStyleSheet("background-color: #ffffff;")
         self.score_scroll.setWidget(self.svg_widget)
@@ -1416,3 +1445,15 @@ class StemScribeWindow(QtWidgets.QMainWindow):
     def _append_log(self, msg: str) -> None:
         stamp = time.strftime("%H:%M:%S")
         self.log_view.appendPlainText(f"[{stamp}] {msg}")
+
+    @staticmethod
+    def _make_checker_icon() -> QtGui.QIcon:
+        """Create a crisp 2x2 #000000 / #ffff5e app icon matching marwans200's avatar."""
+        pm = QtGui.QPixmap(64, 64)
+        pm.fill(QtGui.QColor("#000000"))
+        painter = QtGui.QPainter(pm)
+        yellow = QtGui.QColor("#ffff5e")
+        painter.fillRect(32, 0, 32, 32, yellow)
+        painter.fillRect(0, 32, 32, 32, yellow)
+        painter.end()
+        return QtGui.QIcon(pm)
