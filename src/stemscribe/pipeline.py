@@ -47,7 +47,8 @@ def run_full_pipeline(
 
     def _sep_cb(frac: float, msg: str) -> None:
         if progress_cb:
-            progress_cb(frac * 0.62, msg)
+            scale = 1.0 if sep_settings.run_mode in ("vocal_remover", "stems_only") else 0.62
+            progress_cb(frac * scale, msg)
 
     stem_paths, bpm = separate_stems(
         audio_path=input_audio,
@@ -56,6 +57,25 @@ def run_full_pipeline(
         progress_cb=_sep_cb,
         cancel_event=cancel_event,
     )
+
+    if sep_settings.run_mode in ("vocal_remover", "stems_only"):
+        stem_outputs = {
+            name: StemOutput(name=name, wav_path=path) for name, path in stem_paths.items()
+        }
+        if progress_cb:
+            mode_label = (
+                "Vocal remover complete (vocals + instrumental saved)."
+                if sep_settings.run_mode == "vocal_remover"
+                else f"Separated {len(stem_outputs)} audio stems."
+            )
+            progress_cb(1.0, mode_label)
+        return PipelineResult(
+            input_audio=input_audio,
+            output_dir=output_dir,
+            bpm=bpm,
+            key_signature="Audio Only",
+            stems=stem_outputs,
+        )
 
     return transcribe_existing_stems(
         input_audio=input_audio,
@@ -67,6 +87,68 @@ def run_full_pipeline(
         progress_cb=progress_cb,
         progress_offset=0.62,
         cancel_event=cancel_event,
+    )
+
+
+def load_existing_output(output_dir: Path) -> PipelineResult:
+    """Load an existing StemScribe output folder (or folder of WAV/audio files) for playback & re-transcription."""
+    output_dir = Path(output_dir)
+    if not output_dir.is_dir():
+        raise FileNotFoundError(f"Output folder not found: {output_dir}")
+
+    stems_dir = output_dir / "stems"
+    if not stems_dir.is_dir():
+        stems_dir = output_dir
+
+    midi_dir = output_dir / "midi"
+    scores_dir = output_dir / "scores"
+
+    audio_exts = {".wav", ".mp3", ".flac", ".ogg", ".m4a"}
+    audio_files = sorted(
+        p for p in stems_dir.iterdir() if p.is_file() and p.suffix.lower() in audio_exts
+    )
+    if not audio_files:
+        raise FileNotFoundError(f"No audio stems found in {stems_dir}")
+
+    stems: dict[str, StemOutput] = {}
+    for wav_path in audio_files:
+        name = wav_path.stem
+        midi_path = midi_dir / f"{name}.mid"
+        xml_path = scores_dir / f"{name}.musicxml"
+        pdf_path = scores_dir / f"{name}.pdf"
+
+        note_count = 0
+        if midi_path.is_file():
+            try:
+                import pretty_midi
+
+                pm = pretty_midi.PrettyMIDI(str(midi_path))
+                note_count = sum(len(inst.notes) for inst in pm.instruments)
+            except Exception:
+                note_count = 0
+
+        stems[name] = StemOutput(
+            name=name,
+            wav_path=wav_path,
+            midi_path=midi_path if midi_path.is_file() else None,
+            musicxml_path=xml_path if xml_path.is_file() else None,
+            pdf_path=pdf_path if pdf_path.is_file() else None,
+            note_count=note_count,
+        )
+
+    full_midi = midi_dir / "full_score.mid"
+    full_xml = scores_dir / "full_score.musicxml"
+    full_pdf = scores_dir / "full_score.pdf"
+
+    return PipelineResult(
+        input_audio=audio_files[0],
+        output_dir=output_dir,
+        bpm=120.0,
+        key_signature="Loaded Output",
+        stems=stems,
+        full_midi_path=full_midi if full_midi.is_file() else None,
+        full_musicxml_path=full_xml if full_xml.is_file() else None,
+        full_pdf_path=full_pdf if full_pdf.is_file() else None,
     )
 
 

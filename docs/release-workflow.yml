@@ -1,0 +1,75 @@
+name: Build & Release StemScribe
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv\Scripts\python.exe -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchaudio
+          .\.venv\Scripts\python.exe -m pip install "numpy==1.26.4" demucs onnxruntime librosa mir-eval pretty-midi "resampy>=0.2.2,<0.4.3" scikit-learn scipy music21 verovio PySide6 soundfile imageio-ffmpeg pyinstaller requests
+          .\.venv\Scripts\python.exe -m pip install --no-deps "basic-pitch==0.4.0"
+
+      - name: Download offline Demucs models
+        run: .\.venv\Scripts\python.exe download_models.py
+
+      - name: Build standalone Windows exe and zip
+        run: powershell -ExecutionPolicy Bypass -File .\build_exe.ps1
+
+      - name: Upload Windows Release asset
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: StemScribe-*.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StemScribe-win64
+          path: StemScribe-*.zip
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Gradle and build Debug APK
+        run: |
+          sudo apt-get update && sudo apt-get install -y gradle
+          cd android
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../StemScribe-v0.2.0-android.apk
+
+      - name: Upload Android APK to Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: StemScribe-*-android.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StemScribe-android-apk
+          path: StemScribe-*-android.apk

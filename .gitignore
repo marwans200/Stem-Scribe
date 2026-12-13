@@ -7,5 +7,10 @@ build/
 *.egg-info/
 models/*.safetensors
 models/*.part
+*.zip
+*.rar
+android/.gradle/
+android/local.properties
+android/app/build/
 tmp/
 .env

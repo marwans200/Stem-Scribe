@@ -145,18 +145,33 @@ def separate_stems(
 
     for idx, source_name in enumerate(model.sources):
         raw_tensors[source_name] = sources[idx]
-        wav_out = save_wav(sources[idx], sr, stems_dir / f"{source_name}.wav")
-        stem_paths[source_name] = wav_out
 
-    if (
-        settings.merge_guitar_other
-        and "guitar" in raw_tensors
-        and "other" in raw_tensors
-    ):
-        merged = raw_tensors["guitar"] + raw_tensors["other"]
-        stem_paths["guitar+other"] = save_wav(
-            merged, sr, stems_dir / "guitar+other.wav"
-        )
+    if settings.run_mode == "vocal_remover":
+        if "vocals" in raw_tensors:
+            stem_paths["vocals"] = save_wav(
+                raw_tensors["vocals"], sr, stems_dir / "vocals.wav"
+            )
+        non_vocal = [t for name, t in raw_tensors.items() if name != "vocals"]
+        if non_vocal:
+            instrumental = sum(non_vocal[1:], non_vocal[0].clone())
+            stem_paths["instrumental"] = save_wav(
+                instrumental, sr, stems_dir / "instrumental.wav"
+            )
+    else:
+        for source_name, tensor in raw_tensors.items():
+            stem_paths[source_name] = save_wav(
+                tensor, sr, stems_dir / f"{source_name}.wav"
+            )
+
+        if (
+            settings.merge_guitar_other
+            and "guitar" in raw_tensors
+            and "other" in raw_tensors
+        ):
+            merged = raw_tensors["guitar"] + raw_tensors["other"]
+            stem_paths["guitar+other"] = save_wav(
+                merged, sr, stems_dir / "guitar+other.wav"
+            )
 
     if progress_cb:
         progress_cb(0.95, f"Saved {len(stem_paths)} separated stems (est. {bpm:.0f} BPM).")

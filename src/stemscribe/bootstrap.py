@@ -35,6 +35,25 @@ def resolve_models_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "models"
 
 
+def resolve_documents_output_root() -> Path:
+    """Return <User Documents>/StemScribe on Windows (or ~/Documents/StemScribe)."""
+    docs = Path.home() / "Documents"
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            buf = ctypes.create_unicode_buffer(wintypes.MAX_PATH)
+            # CSIDL_MYDOCUMENTS = 5
+            if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0 and buf.value:
+                docs = Path(buf.value)
+        except Exception:
+            pass
+    root = docs / "StemScribe"
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
 def setup_environment() -> None:
     """Configure Windows DLL directories, safe stdout/stderr, bundled FFmpeg, and Qt defaults."""
     global _BOOTSTRAPPED

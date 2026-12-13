@@ -56,6 +56,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Demucs model name.",
     )
     parser.add_argument(
+        "--mode",
+        default="full",
+        choices=["full", "vocal_remover", "stems_only"],
+        help="Processing mode.",
+    )
+    parser.add_argument(
         "--merge-guitar-other",
         action="store_true",
         help="Merge guitar and other stems (useful for distorted guitars).",
@@ -111,6 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cli:
         if not args.audio:
             parser.error("--cli mode requires an audio file path.")
+        from stemscribe.bootstrap import resolve_documents_output_root
         from stemscribe.models import SeparationSettings
         from stemscribe.pipeline import run_full_pipeline
 
@@ -118,10 +125,11 @@ def main(argv: list[str] | None = None) -> int:
         out_dir = (
             Path(args.output)
             if args.output
-            else in_path.parent / f"StemScribe_{in_path.stem}"
+            else resolve_documents_output_root() / in_path.stem
         )
         sep_cfg = SeparationSettings(
             model_name=args.model,
+            run_mode=args.mode,
             merge_guitar_other=args.merge_guitar_other,
             transcribe_drums=args.drums,
         )

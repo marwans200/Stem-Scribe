@@ -25,6 +25,7 @@ class SeparationSettings:
     """Controls Demucs source separation."""
 
     model_name: str = "htdemucs_6s"  # "htdemucs_6s", "htdemucs", "htdemucs_ft"
+    run_mode: str = "full"  # "full" | "vocal_remover" | "stems_only"
     merge_guitar_other: bool = False
     transcribe_drums: bool = False
     selected_stems: tuple[str, ...] = ()  # empty = transcribe all available stems

@@ -18,10 +18,11 @@ setup_environment()
 
 from PySide6 import QtCore, QtWidgets  # noqa: E402
 from stemscribe.audio_io import estimate_bpm, load_audio, save_wav  # noqa: E402
+from stemscribe.bootstrap import resolve_documents_output_root  # noqa: E402
 from stemscribe.engraver import render_musicxml_to_svgs  # noqa: E402
 from stemscribe.gui import StemScribeWindow  # noqa: E402
 from stemscribe.models import SeparationSettings, TranscriptionSettings  # noqa: E402
-from stemscribe.pipeline import transcribe_existing_stems  # noqa: E402
+from stemscribe.pipeline import load_existing_output, transcribe_existing_stems  # noqa: E402
 
 
 def _make_synth_riff(sr: int = 44100) -> np.ndarray:
@@ -48,8 +49,9 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
-        stems_dir = tmp_dir / "stems"
-        stems_dir.mkdir()
+        out_dir = tmp_dir / "out"
+        stems_dir = out_dir / "stems"
+        stems_dir.mkdir(parents=True)
 
         import torch
 
@@ -96,11 +98,20 @@ def main() -> int:
         assert len(svgs) >= 1 and "<svg" in svgs[0]
         print(f"Verovio rendered {len(svgs)} SVG page(s) OK")
 
-        # Smoke test native desktop UI
+        # Verify Documents output root & loading already-edited output
+        docs_root = resolve_documents_output_root()
+        assert docs_root.name == "StemScribe" and docs_root.is_dir()
+        reloaded = load_existing_output(tmp_dir / "out")
+        assert "guitar" in reloaded.stems and reloaded.stems["guitar"].note_count == g_out.note_count
+
+        # Smoke test native Yellow-Black desktop UI, default Documents path, and Batch tab
         win = StemScribeWindow(initial_audio=guitar_wav)
-        win._populate_results(res)
+        assert str(docs_root) in win.output_edit.text()
+        win._load_existing_folder(tmp_dir / "out")
         assert win.stems_table.rowCount() == 1
         assert win.score_combo.count() >= 2
+        win._queue_files([guitar_wav])
+        assert win.batch_table.rowCount() == 1
         win.show()
         QtCore.QTimer.singleShot(250, win.close)
         app.exec()

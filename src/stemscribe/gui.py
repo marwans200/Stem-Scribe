@@ -1,16 +1,19 @@
-"""Native PySide6 desktop GUI for StemScribe."""
+"""Native PySide6 desktop GUI for StemScribe (Yellow & Black studio edition)."""
 
 from __future__ import annotations
 
-import os
+import logging
+import re
 import shutil
 import threading
 import time
+import traceback
 from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtMultimedia, QtNetwork, QtSvgWidgets, QtWidgets  # noqa: F401
 
 from stemscribe import __app_name__, __version__
+from stemscribe.bootstrap import resolve_documents_output_root
 from stemscribe.models import (
     PRESET_PROFILES,
     PipelineResult,
@@ -20,21 +23,21 @@ from stemscribe.models import (
 
 AUDIO_EXTENSIONS = {".mp3", ".wav", ".flac", ".m4a", ".ogg", ".aac", ".wma", ".opus"}
 
-DARK_STYLESHEET = """
+YELLOW_BLACK_STYLESHEET = """
 QMainWindow, QWidget {
-    background-color: #13161c;
-    color: #e6eaf2;
+    background-color: #09090b;
+    color: #f4f4f5;
     font-family: "Segoe UI", Arial, sans-serif;
     font-size: 13px;
 }
 QGroupBox {
-    background-color: #1a1e27;
-    border: 1px solid #2b3240;
+    background-color: #121216;
+    border: 1px solid #352e16;
     border-radius: 8px;
     margin-top: 12px;
     padding: 12px 10px 10px 10px;
     font-weight: 600;
-    color: #b8c4d9;
+    color: #facc15;
 }
 QGroupBox::title {
     subcontrol-origin: margin;
@@ -42,110 +45,135 @@ QGroupBox::title {
     padding: 0 6px;
 }
 QLineEdit, QComboBox, QPlainTextEdit, QTableWidget {
-    background-color: #101319;
-    border: 1px solid #2e3646;
+    background-color: #0d0d10;
+    border: 1px solid #352e16;
     border-radius: 6px;
     padding: 6px 8px;
-    color: #e6eaf2;
-    selection-background-color: #3b6fd8;
+    color: #f4f4f5;
+    selection-background-color: #eab308;
+    selection-color: #09090b;
 }
 QComboBox::drop-down {
     border: none;
     width: 22px;
 }
 QPushButton {
-    background-color: #252b38;
-    border: 1px solid #363f52;
+    background-color: #1c1c22;
+    border: 1px solid #453c1b;
     border-radius: 6px;
     padding: 7px 12px;
-    color: #e6eaf2;
+    color: #f4f4f5;
     font-weight: 500;
 }
 QPushButton:hover {
-    background-color: #2f3748;
-    border-color: #4b5873;
+    background-color: #272418;
+    border-color: #facc15;
+    color: #fef08a;
 }
 QPushButton:disabled {
-    background-color: #1a1e26;
-    color: #636d80;
-    border-color: #232834;
+    background-color: #131317;
+    color: #52525b;
+    border-color: #27272a;
 }
 QPushButton#primaryBtn {
-    background-color: #3b76f6;
-    border-color: #4b83ff;
-    color: #ffffff;
-    font-weight: 600;
+    background-color: #facc15;
+    border-color: #fde047;
+    color: #09090b;
+    font-weight: 700;
     padding: 10px 14px;
 }
 QPushButton#primaryBtn:hover {
-    background-color: #4d83f7;
+    background-color: #fde047;
+    color: #09090b;
 }
 QPushButton#primaryBtn:disabled {
-    background-color: #233863;
-    color: #8898ba;
-    border-color: #233863;
+    background-color: #3f3818;
+    color: #71717a;
+    border-color: #3f3818;
 }
 QPushButton#dangerBtn {
-    background-color: #5b252c;
-    border-color: #7d323b;
+    background-color: #451a1d;
+    border-color: #7f1d1d;
+    color: #fecaca;
 }
 QPushButton#dangerBtn:hover {
-    background-color: #702d35;
+    background-color: #5c2125;
 }
 QTabWidget::pane {
-    border: 1px solid #2b3240;
+    border: 1px solid #352e16;
     border-radius: 8px;
-    background-color: #171b23;
+    background-color: #111115;
     top: -1px;
 }
 QTabBar::tab {
-    background-color: #1a1e27;
-    border: 1px solid #2b3240;
+    background-color: #141418;
+    border: 1px solid #2e2918;
     border-bottom: none;
     border-top-left-radius: 6px;
     border-top-right-radius: 6px;
     padding: 8px 16px;
     margin-right: 4px;
-    color: #9ba7bd;
+    color: #a1a1aa;
 }
 QTabBar::tab:selected {
-    background-color: #171b23;
-    color: #ffffff;
-    font-weight: 600;
+    background-color: #111115;
+    border-color: #facc15;
+    color: #facc15;
+    font-weight: 700;
 }
 QProgressBar {
-    background-color: #101319;
-    border: 1px solid #2b3240;
+    background-color: #0d0d10;
+    border: 1px solid #352e16;
     border-radius: 6px;
     text-align: center;
     height: 18px;
-    color: #ffffff;
+    color: #facc15;
+    font-weight: 600;
 }
 QProgressBar::chunk {
-    background-color: #3b76f6;
+    background-color: #eab308;
     border-radius: 5px;
 }
 QHeaderView::section {
-    background-color: #1e232e;
-    color: #b8c4d9;
+    background-color: #18181d;
+    color: #facc15;
     border: none;
-    border-bottom: 1px solid #2b3240;
+    border-bottom: 1px solid #352e16;
     padding: 6px;
     font-weight: 600;
 }
 QSlider::groove:horizontal {
     height: 6px;
-    background: #28303f;
+    background: #27272a;
+    border-radius: 3px;
+}
+QSlider::sub-page:horizontal {
+    background: #eab308;
     border-radius: 3px;
 }
 QSlider::handle:horizontal {
-    background: #4b83ff;
+    background: #facc15;
     width: 14px;
     height: 14px;
     margin: -4px 0;
     border-radius: 7px;
 }
+QCheckBox::indicator {
+    width: 15px;
+    height: 15px;
+    border-radius: 3px;
+    border: 1px solid #524822;
+    background-color: #0d0d10;
+}
+QCheckBox::indicator:checked {
+    background-color: #facc15;
+    border-color: #fde047;
+}
 """
+
+
+def _natural_sort_key(path: Path) -> list:
+    return [int(tok) if tok.isdigit() else tok.lower() for tok in re.split(r"(\d+)", path.name)]
 
 
 class PipelineWorker(QtCore.QObject):
@@ -176,7 +204,6 @@ class PipelineWorker(QtCore.QObject):
         self.existing_bpm = existing_bpm
         self.cancel_event = threading.Event()
 
-    @QtCore.Slot()
     def run(self) -> None:
         def _cb(frac: float, msg: str) -> None:
             self.progress.emit(frac, msg)
@@ -184,7 +211,6 @@ class PipelineWorker(QtCore.QObject):
         try:
             self.progress.emit(0.01, "Loading ML audio & engraving engines...")
             from stemscribe.pipeline import run_full_pipeline, transcribe_existing_stems
-            from stemscribe.separator import SeparationCancelled
 
             if self.mode == "retranscribe":
                 result = transcribe_existing_stems(
@@ -212,11 +238,58 @@ class PipelineWorker(QtCore.QObject):
             if type(exc).__name__ == "SeparationCancelled":
                 self.cancelled.emit()
             else:
-                import logging
-                import traceback
-
                 logging.error("Pipeline error:\n%s", traceback.format_exc())
                 self.failed.emit(f"{type(exc).__name__}: {exc}")
+
+
+class BatchWorker(QtCore.QObject):
+    """Processes an entire album or multi-track queue sequentially."""
+
+    track_started = QtCore.Signal(int, str)
+    track_progress = QtCore.Signal(int, float, str)
+    track_done = QtCore.Signal(int, object)
+    track_failed = QtCore.Signal(int, str)
+    batch_finished = QtCore.Signal(bool)  # True if cancelled
+
+    def __init__(
+        self,
+        items: list[tuple[Path, Path]],
+        sep_settings: SeparationSettings,
+        tx_settings: TranscriptionSettings | None,
+    ) -> None:
+        super().__init__()
+        self.items = items
+        self.sep_settings = sep_settings
+        self.tx_settings = tx_settings
+        self.cancel_event = threading.Event()
+
+    def run(self) -> None:
+        from stemscribe.pipeline import run_full_pipeline
+
+        cancelled = False
+        for idx, (audio_path, out_dir) in enumerate(self.items):
+            if self.cancel_event.is_set():
+                cancelled = True
+                break
+            self.track_started.emit(idx, audio_path.name)
+            try:
+                res = run_full_pipeline(
+                    input_audio=audio_path,
+                    output_dir=out_dir,
+                    sep_settings=self.sep_settings,
+                    custom_settings=self.tx_settings,
+                    progress_cb=lambda frac, msg, i=idx: self.track_progress.emit(i, frac, msg),
+                    cancel_event=self.cancel_event,
+                )
+                self.track_done.emit(idx, res)
+            except Exception as exc:
+                if type(exc).__name__ == "SeparationCancelled":
+                    cancelled = True
+                    break
+                logging.error("Batch error on %s:\n%s", audio_path, traceback.format_exc())
+                self.track_failed.emit(idx, f"{type(exc).__name__}: {exc}")
+
+        self.batch_finished.emit(cancelled)
 
 
 class StemScribeWindow(QtWidgets.QMainWindow):
@@ -225,16 +298,20 @@ class StemScribeWindow(QtWidgets.QMainWindow):
     def __init__(self, initial_audio: Path | None = None) -> None:
         super().__init__()
         self.setWindowTitle(f"{__app_name__} v{__version__} — Local Stem Separator & Sheet Music")
-        self.resize(1220, 790)
+        self.resize(1260, 820)
         self.setAcceptDrops(True)
 
         self._worker_thread: threading.Thread | None = None
         self._worker: PipelineWorker | None = None
+        self._batch_thread: threading.Thread | None = None
+        self._batch_worker: BatchWorker | None = None
         self._last_result: PipelineResult | None = None
         self._current_svgs: list[str] = []
         self._current_page: int = 0
         self._svg_zoom: float = 1.0
         self._score_map: dict[str, tuple[Path, Path | None]] = {}
+        self._batch_items: list[tuple[Path, Path]] = []
+        self._batch_results: dict[int, PipelineResult] = {}
 
         # Audio playback
         self._audio_output = QtMultimedia.QAudioOutput(self)
@@ -247,7 +324,8 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         self._seeking = False
 
         self._build_ui()
-        self.setStyleSheet(DARK_STYLESHEET)
+        self.setStyleSheet(YELLOW_BLACK_STYLESHEET)
+        self._refresh_saved_projects()
 
         if initial_audio and initial_audio.is_file():
             self._set_input_audio(initial_audio)
@@ -264,7 +342,6 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
         root_layout.addWidget(splitter)
 
-        # Left sidebar inside scroll area
         left_scroll = QtWidgets.QScrollArea()
         left_scroll.setWidgetResizable(True)
         left_scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
@@ -284,10 +361,10 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         self._build_action_area(left_layout)
         left_layout.addStretch(1)
 
-        # Right workspace tabs
         self.tabs = QtWidgets.QTabWidget()
         self._build_stems_tab()
         self._build_score_tab()
+        self._build_batch_tab()
         self._build_logs_tab()
 
         splitter.addWidget(left_scroll)
@@ -296,7 +373,7 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         splitter.setStretchFactor(1, 1)
 
     def _build_io_group(self, parent_layout: QtWidgets.QVBoxLayout) -> None:
-        box = QtWidgets.QGroupBox("1. Song && Output Folder (Drag && Drop Audio)")
+        box = QtWidgets.QGroupBox("1. Song && Output Folder (Documents\\StemScribe)")
         lay = QtWidgets.QVBoxLayout(box)
 
         row1 = QtWidgets.QHBoxLayout()
@@ -310,7 +387,7 @@ class StemScribeWindow(QtWidgets.QMainWindow):
 
         row2 = QtWidgets.QHBoxLayout()
         self.output_edit = QtWidgets.QLineEdit()
-        self.output_edit.setPlaceholderText("Auto-created folder next to song")
+        self.output_edit.setPlaceholderText(str(resolve_documents_output_root() / "<Song>"))
         browse_out = QtWidgets.QPushButton("Folder...")
         browse_out.clicked.connect(self._browse_output)
         row2.addWidget(self.output_edit, 1)
@@ -320,8 +397,18 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         parent_layout.addWidget(box)
 
     def _build_separation_group(self, parent_layout: QtWidgets.QVBoxLayout) -> None:
-        box = QtWidgets.QGroupBox("2. Instrument Separation (Demucs Local ML)")
+        box = QtWidgets.QGroupBox("2. Mode && Instrument Separation")
         lay = QtWidgets.QVBoxLayout(box)
+
+        mode_row = QtWidgets.QHBoxLayout()
+        mode_row.addWidget(QtWidgets.QLabel("Mode:"))
+        self.mode_combo = QtWidgets.QComboBox()
+        self.mode_combo.addItem("Full Stems + Sheet Music (MIDI & PDF)", "full")
+        self.mode_combo.addItem("Vocal Remover Only (Vocals + Instrumental)", "vocal_remover")
+        self.mode_combo.addItem("All Stems Audio Only (No Sheet Music)", "stems_only")
+        self.mode_combo.currentIndexChanged.connect(self._on_mode_or_model_changed)
+        mode_row.addWidget(self.mode_combo, 1)
+        lay.addLayout(mode_row)
 
         model_row = QtWidgets.QHBoxLayout()
         model_row.addWidget(QtWidgets.QLabel("Model:"))
@@ -329,7 +416,7 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         self.model_combo.addItem("htdemucs_6s (6 Stems: +Guitar, Piano)", "htdemucs_6s")
         self.model_combo.addItem("htdemucs (4 Stems: Faster on CPU)", "htdemucs")
         self.model_combo.addItem("htdemucs_ft (4 Stems: Highest Quality)", "htdemucs_ft")
-        self.model_combo.currentIndexChanged.connect(self._on_model_changed)
+        self.model_combo.currentIndexChanged.connect(self._on_mode_or_model_changed)
         model_row.addWidget(self.model_combo, 1)
         lay.addLayout(model_row)
 
@@ -348,8 +435,8 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         parent_layout.addWidget(box)
 
     def _build_transcription_group(self, parent_layout: QtWidgets.QVBoxLayout) -> None:
-        box = QtWidgets.QGroupBox("3. Transcription && Distortion Cleanup")
-        lay = QtWidgets.QVBoxLayout(box)
+        self.tx_group = QtWidgets.QGroupBox("3. Transcription && Distortion Cleanup")
+        lay = QtWidgets.QVBoxLayout(self.tx_group)
 
         preset_row = QtWidgets.QHBoxLayout()
         preset_row.addWidget(QtWidgets.QLabel("Profile:"))
@@ -360,7 +447,6 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         preset_row.addWidget(self.preset_combo, 1)
         lay.addLayout(preset_row)
 
-        # Custom parameter controls (disabled when "Auto" is selected)
         self.custom_panel = QtWidgets.QWidget()
         c_lay = QtWidgets.QVBoxLayout(self.custom_panel)
         c_lay.setContentsMargins(0, 4, 0, 0)
@@ -394,7 +480,7 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         lay.addWidget(self.custom_panel)
         self._on_preset_changed(self.preset_combo.currentText())
 
-        parent_layout.addWidget(box)
+        parent_layout.addWidget(self.tx_group)
 
     def _make_slider_row(
         self,
@@ -423,7 +509,7 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         box = QtWidgets.QGroupBox("Run")
         lay = QtWidgets.QVBoxLayout(box)
 
-        self.run_btn = QtWidgets.QPushButton("Separate && Create Sheet Music")
+        self.run_btn = QtWidgets.QPushButton("Run Separation")
         self.run_btn.setObjectName("primaryBtn")
         self.run_btn.clicked.connect(lambda: self._start_pipeline("full"))
         lay.addWidget(self.run_btn)
@@ -450,9 +536,9 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         self.progress_bar.setValue(0)
         lay.addWidget(self.progress_bar)
 
-        self.status_lbl = QtWidgets.QLabel("Ready. Drop a song to begin.")
+        self.status_lbl = QtWidgets.QLabel("Ready. Drop a song or load saved outputs.")
         self.status_lbl.setWordWrap(True)
-        self.status_lbl.setStyleSheet("color: #9ba7bd;")
+        self.status_lbl.setStyleSheet("color: #a1a1aa;")
         lay.addWidget(self.status_lbl)
 
         parent_layout.addWidget(box)
@@ -463,12 +549,30 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         lay.setContentsMargins(12, 12, 12, 12)
         lay.setSpacing(10)
 
-        # Summary header
-        self.summary_lbl = QtWidgets.QLabel("No song processed yet.")
-        self.summary_lbl.setStyleSheet("font-size: 14px; font-weight: 600; color: #dbe4f3;")
+        # Saved / already edited playback bar
+        saved_box = QtWidgets.QGroupBox("Playback Already Edited / Saved Sounds")
+        s_lay = QtWidgets.QHBoxLayout(saved_box)
+        self.saved_combo = QtWidgets.QComboBox()
+        self.saved_combo.setMinimumWidth(200)
+        load_saved_btn = QtWidgets.QPushButton("Load Selected")
+        load_saved_btn.clicked.connect(self._load_selected_saved_project)
+        refresh_saved_btn = QtWidgets.QPushButton("Refresh")
+        refresh_saved_btn.clicked.connect(self._refresh_saved_projects)
+        browse_saved_btn = QtWidgets.QPushButton("Browse Output Folder...")
+        browse_saved_btn.clicked.connect(self._browse_existing_output)
+        play_any_btn = QtWidgets.QPushButton("Play Any Audio File...")
+        play_any_btn.clicked.connect(self._play_arbitrary_audio)
+        s_lay.addWidget(self.saved_combo, 1)
+        s_lay.addWidget(load_saved_btn)
+        s_lay.addWidget(refresh_saved_btn)
+        s_lay.addWidget(browse_saved_btn)
+        s_lay.addWidget(play_any_btn)
+        lay.addWidget(saved_box)
+
+        self.summary_lbl = QtWidgets.QLabel("No song processed or loaded yet.")
+        self.summary_lbl.setStyleSheet("font-size: 14px; font-weight: 600; color: #facc15;")
         lay.addWidget(self.summary_lbl)
 
-        # Native audio player bar
         player_box = QtWidgets.QGroupBox("Stem Audio Player")
         p_lay = QtWidgets.QVBoxLayout(player_box)
         ctrl_row = QtWidgets.QHBoxLayout()
@@ -478,8 +582,8 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         self.stop_btn = QtWidgets.QPushButton("Stop")
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self._stop_play)
-        self.now_playing_lbl = QtWidgets.QLabel("Select a stem below to listen")
-        self.now_playing_lbl.setStyleSheet("color: #9ba7bd;")
+        self.now_playing_lbl = QtWidgets.QLabel("Select a stem below or load a saved sound to listen")
+        self.now_playing_lbl.setStyleSheet("color: #a1a1aa;")
         ctrl_row.addWidget(self.play_btn)
         ctrl_row.addWidget(self.stop_btn)
         ctrl_row.addWidget(self.now_playing_lbl, 1)
@@ -503,7 +607,6 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         p_lay.addLayout(seek_row)
         lay.addWidget(player_box)
 
-        # Stems table
         self.stems_table = QtWidgets.QTableWidget(0, 6)
         self.stems_table.setHorizontalHeaderLabels(
             ["Instrument", "Notes", "Listen", "Save WAV", "Score", "MIDI"]
@@ -517,7 +620,6 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         self.stems_table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
         lay.addWidget(self.stems_table, 1)
 
-        # Output quick actions
         out_row = QtWidgets.QHBoxLayout()
         self.open_folder_btn = QtWidgets.QPushButton("Open Output Folder")
         self.open_folder_btn.setEnabled(False)
@@ -585,13 +687,76 @@ class StemScribeWindow(QtWidgets.QMainWindow):
 
         self.score_scroll = QtWidgets.QScrollArea()
         self.score_scroll.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-        self.score_scroll.setStyleSheet("background-color: #202530; border-radius: 8px;")
+        self.score_scroll.setStyleSheet("background-color: #18181d; border-radius: 8px;")
         self.svg_widget = QtSvgWidgets.QSvgWidget()
         self.svg_widget.setStyleSheet("background-color: #ffffff;")
         self.score_scroll.setWidget(self.svg_widget)
         lay.addWidget(self.score_scroll, 1)
 
         self.tabs.addTab(tab, "Sheet Music Preview")
+
+    def _build_batch_tab(self) -> None:
+        tab = QtWidgets.QWidget()
+        lay = QtWidgets.QVBoxLayout(tab)
+        lay.setContentsMargins(12, 12, 12, 12)
+        lay.setSpacing(10)
+
+        top_box = QtWidgets.QGroupBox("Album / Batch Queue (Uses Selected Mode, Model && Cleanup)")
+        t_lay = QtWidgets.QVBoxLayout(top_box)
+
+        btn_row = QtWidgets.QHBoxLayout()
+        add_files_btn = QtWidgets.QPushButton("Add Songs...")
+        add_files_btn.clicked.connect(self._batch_add_files)
+        add_album_btn = QtWidgets.QPushButton("Add Entire Album Folder...")
+        add_album_btn.clicked.connect(self._batch_add_album)
+        clear_btn = QtWidgets.QPushButton("Clear Queue")
+        clear_btn.clicked.connect(self._batch_clear)
+        btn_row.addWidget(add_files_btn)
+        btn_row.addWidget(add_album_btn)
+        btn_row.addWidget(clear_btn)
+        btn_row.addStretch(1)
+        t_lay.addLayout(btn_row)
+
+        name_row = QtWidgets.QHBoxLayout()
+        name_row.addWidget(QtWidgets.QLabel("Documents Subfolder:"))
+        self.batch_name_edit = QtWidgets.QLineEdit(f"Album_{time.strftime('%Y%m%d_%H%M')}")
+        name_row.addWidget(self.batch_name_edit, 1)
+        t_lay.addLayout(name_row)
+        lay.addWidget(top_box)
+
+        self.batch_table = QtWidgets.QTableWidget(0, 4)
+        self.batch_table.setHorizontalHeaderLabels(["Track", "Status", "Source File", "Output Folder"])
+        b_head = self.batch_table.horizontalHeader()
+        b_head.setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+        b_head.setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+        b_head.setSectionResizeMode(2, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        b_head.setSectionResizeMode(3, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        self.batch_table.verticalHeader().setVisible(False)
+        self.batch_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.batch_table.cellDoubleClicked.connect(self._on_batch_row_double_click)
+        lay.addWidget(self.batch_table, 1)
+
+        run_row = QtWidgets.QHBoxLayout()
+        self.batch_run_btn = QtWidgets.QPushButton("Run Batch Queue")
+        self.batch_run_btn.setObjectName("primaryBtn")
+        self.batch_run_btn.clicked.connect(self._start_batch)
+        self.batch_cancel_btn = QtWidgets.QPushButton("Cancel Batch")
+        self.batch_cancel_btn.setObjectName("dangerBtn")
+        self.batch_cancel_btn.setEnabled(False)
+        self.batch_cancel_btn.clicked.connect(self._cancel_batch)
+        self.batch_status_lbl = QtWidgets.QLabel("Double-click any finished row to load into player.")
+        self.batch_status_lbl.setStyleSheet("color: #a1a1aa;")
+        run_row.addWidget(self.batch_run_btn)
+        run_row.addWidget(self.batch_cancel_btn)
+        run_row.addWidget(self.batch_status_lbl, 1)
+        lay.addLayout(run_row)
+
+        self.batch_progress = QtWidgets.QProgressBar()
+        self.batch_progress.setRange(0, 100)
+        self.batch_progress.setValue(0)
+        lay.addWidget(self.batch_progress)
+
+        self.tabs.addTab(tab, "Batch / Album")
 
     def _build_logs_tab(self) -> None:
         tab = QtWidgets.QWidget()
@@ -607,16 +772,26 @@ class StemScribeWindow(QtWidgets.QMainWindow):
     def dragEnterEvent(self, event: QtGui.QDragEnterEvent) -> None:
         if event.mimeData().hasUrls():
             for url in event.mimeData().urls():
-                if Path(url.toLocalFile()).suffix.lower() in AUDIO_EXTENSIONS:
+                p = Path(url.toLocalFile())
+                if p.is_dir() or p.suffix.lower() in AUDIO_EXTENSIONS:
                     event.acceptProposedAction()
                     return
 
     def dropEvent(self, event: QtGui.QDropEvent) -> None:
+        audio_paths: list[Path] = []
         for url in event.mimeData().urls():
             p = Path(url.toLocalFile())
+            if p.is_dir():
+                self._queue_album_folder(p)
+                self.tabs.setCurrentIndex(2)
+                return
             if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS:
-                self._set_input_audio(p)
-                break
+                audio_paths.append(p)
+        if len(audio_paths) == 1:
+            self._set_input_audio(audio_paths[0])
+        elif len(audio_paths) > 1:
+            self._queue_files(audio_paths)
+            self.tabs.setCurrentIndex(2)
 
     def _browse_audio(self) -> None:
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
@@ -630,22 +805,34 @@ class StemScribeWindow(QtWidgets.QMainWindow):
 
     def _browse_output(self) -> None:
         folder = QtWidgets.QFileDialog.getExistingDirectory(
-            self, "Select Output Folder", self.output_edit.text() or str(Path.home())
+            self,
+            "Select Output Folder",
+            self.output_edit.text() or str(resolve_documents_output_root()),
         )
         if folder:
             self.output_edit.setText(folder)
 
     def _set_input_audio(self, path: Path) -> None:
         self.input_edit.setText(str(path))
-        default_out = path.parent / f"StemScribe_{path.stem}"
+        default_out = resolve_documents_output_root() / path.stem
         self.output_edit.setText(str(default_out))
         self._last_result = None
         self.retranscribe_btn.setEnabled(False)
-        self._append_log(f"Loaded audio: {path}")
+        self._append_log(f"Loaded audio: {path} -> output: {default_out}")
 
-    def _on_model_changed(self) -> None:
+    def _on_mode_or_model_changed(self) -> None:
+        run_mode = self.mode_combo.currentData()
+        is_full = run_mode == "full"
         is_6s = self.model_combo.currentData() == "htdemucs_6s"
-        self.merge_guitar_cb.setEnabled(is_6s)
+        self.merge_guitar_cb.setEnabled(is_6s and run_mode != "vocal_remover")
+        self.drums_cb.setEnabled(is_full)
+        self.tx_group.setEnabled(is_full)
+        if run_mode == "vocal_remover":
+            self.run_btn.setText("Remove Vocals (Vocals + Instrumental)")
+        elif run_mode == "stems_only":
+            self.run_btn.setText("Separate Stems Audio Only")
+        else:
+            self.run_btn.setText("Separate && Create Sheet Music")
 
     def _on_preset_changed(self, text: str) -> None:
         cfg = PRESET_PROFILES.get(text)
@@ -661,7 +848,81 @@ class StemScribeWindow(QtWidgets.QMainWindow):
             self.mono_cb.setChecked(cfg.monophonic)
             self.harmonics_cb.setChecked(cfg.suppress_harmonics)
 
-    # ------------------------------------------------------------------ Pipeline execution
+    # ------------------------------------------------------------------ Saved / Edited Playback
+
+    def _refresh_saved_projects(self) -> None:
+        root = resolve_documents_output_root()
+        self.saved_combo.clear()
+        candidates: list[Path] = []
+        if root.is_dir():
+            for p in sorted(root.iterdir()):
+                if not p.is_dir():
+                    continue
+                if (p / "stems").is_dir() or any(
+                    f.suffix.lower() in AUDIO_EXTENSIONS for f in p.iterdir() if f.is_file()
+                ):
+                    candidates.append(p)
+                else:
+                    # Also check one level deep (e.g. album folders)
+                    for sub in sorted(p.iterdir()):
+                        if sub.is_dir() and (sub / "stems").is_dir():
+                            candidates.append(sub)
+
+        if not candidates:
+            self.saved_combo.addItem("(No saved outputs in Documents\\StemScribe yet)", "")
+            return
+
+        for p in candidates:
+            rel = str(p.relative_to(root))
+            self.saved_combo.addItem(rel, str(p))
+
+    def _load_selected_saved_project(self) -> None:
+        path_str = self.saved_combo.currentData()
+        if not path_str:
+            return
+        self._load_existing_folder(Path(path_str))
+
+    def _browse_existing_output(self) -> None:
+        folder = QtWidgets.QFileDialog.getExistingDirectory(
+            self, "Select Existing StemScribe Output Folder", str(resolve_documents_output_root())
+        )
+        if folder:
+            self._load_existing_folder(Path(folder))
+
+    def _load_existing_folder(self, folder: Path) -> None:
+        try:
+            from stemscribe.pipeline import load_existing_output
+
+            res = load_existing_output(folder)
+            self._last_result = res
+            self.output_edit.setText(str(folder))
+            self.retranscribe_btn.setEnabled(True)
+            self._populate_results(res)
+            self.status_lbl.setText(f"Loaded saved output: {folder.name}")
+            self._append_log(f"Loaded saved folder: {folder}")
+        except Exception as exc:
+            QtWidgets.QMessageBox.warning(self, "Could Not Load Output", str(exc))
+
+    def _play_arbitrary_audio(self) -> None:
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self,
+            "Play Audio File",
+            str(resolve_documents_output_root()),
+            "Audio Files (*.wav *.mp3 *.flac *.m4a *.ogg *.aac);;All Files (*.*)",
+        )
+        if path:
+            p = Path(path)
+            self._play_wav(p, p.stem)
+
+    # ------------------------------------------------------------------ Single Pipeline execution
+
+    def _current_sep_settings(self) -> SeparationSettings:
+        return SeparationSettings(
+            model_name=self.model_combo.currentData(),
+            run_mode=self.mode_combo.currentData(),
+            merge_guitar_other=self.merge_guitar_cb.isChecked() and self.merge_guitar_cb.isEnabled(),
+            transcribe_drums=self.drums_cb.isChecked() and self.drums_cb.isEnabled(),
+        )
 
     def _current_tx_settings(self) -> TranscriptionSettings | None:
         preset_name = self.preset_combo.currentText()
@@ -677,27 +938,39 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         )
 
     def _start_pipeline(self, mode: str) -> None:
-        if self._worker_thread is not None:
+        if self._worker_thread is not None or self._batch_thread is not None:
             return
 
         in_text = self.input_edit.text().strip()
-        if not in_text:
-            QtWidgets.QMessageBox.warning(self, "No Audio Selected", "Please choose an audio file first.")
-            return
-        input_path = Path(in_text)
-        if not input_path.is_file():
-            QtWidgets.QMessageBox.warning(self, "File Not Found", f"Cannot find file:\n{input_path}")
-            return
+        if mode != "retranscribe":
+            if not in_text:
+                QtWidgets.QMessageBox.warning(self, "No Audio Selected", "Please choose an audio file first.")
+                return
+            input_path = Path(in_text)
+            if not input_path.is_file():
+                QtWidgets.QMessageBox.warning(self, "File Not Found", f"Cannot find file:\n{input_path}")
+                return
+        else:
+            if self._last_result is None:
+                return
+            input_path = self._last_result.input_audio
 
         out_text = self.output_edit.text().strip()
-        output_dir = Path(out_text) if out_text else (input_path.parent / f"StemScribe_{input_path.stem}")
+        output_dir = (
+            Path(out_text)
+            if out_text
+            else (resolve_documents_output_root() / input_path.stem)
+        )
         self.output_edit.setText(str(output_dir))
 
-        sep_cfg = SeparationSettings(
-            model_name=self.model_combo.currentData(),
-            merge_guitar_other=self.merge_guitar_cb.isChecked() and self.merge_guitar_cb.isEnabled(),
-            transcribe_drums=self.drums_cb.isChecked(),
-        )
+        sep_cfg = self._current_sep_settings()
+        if mode == "retranscribe":
+            sep_cfg = SeparationSettings(
+                model_name=sep_cfg.model_name,
+                run_mode="full",
+                merge_guitar_other=sep_cfg.merge_guitar_other,
+                transcribe_drums=self.drums_cb.isChecked(),
+            )
         tx_cfg = self._current_tx_settings()
 
         existing_stems = None
@@ -708,7 +981,9 @@ class StemScribeWindow(QtWidgets.QMainWindow):
 
         self._set_running_state(True)
         self.progress_bar.setValue(0)
-        self._append_log(f"Starting {'re-transcription' if mode == 'retranscribe' else 'separation + transcription'}...")
+        self._append_log(
+            f"Starting {'re-transcription' if mode == 'retranscribe' else sep_cfg.run_mode}..."
+        )
 
         self._worker = PipelineWorker(
             mode=mode,
@@ -758,6 +1033,7 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         self._set_running_state(False)
         self.progress_bar.setValue(100)
         self._populate_results(result)
+        self._refresh_saved_projects()
         self._append_log(f"Finished! Output saved to {result.output_dir}")
 
     @QtCore.Slot(str)
@@ -774,6 +1050,159 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         self._set_running_state(False)
         self.status_lbl.setText("Cancelled by user.")
         self._append_log("Cancelled by user.")
+
+    # ------------------------------------------------------------------ Batch / Album Queue
+
+    def _batch_add_files(self) -> None:
+        files, _ = QtWidgets.QFileDialog.getOpenFileNames(
+            self,
+            "Select Album / Batch Audio Files",
+            str(Path.home()),
+            "Audio Files (*.mp3 *.wav *.flac *.m4a *.ogg *.aac *.wma *.opus);;All Files (*.*)",
+        )
+        if files:
+            self._queue_files([Path(f) for f in files])
+
+    def _batch_add_album(self) -> None:
+        folder = QtWidgets.QFileDialog.getExistingDirectory(
+            self, "Select Album Folder", str(Path.home())
+        )
+        if folder:
+            self._queue_album_folder(Path(folder))
+
+    def _queue_album_folder(self, folder: Path) -> None:
+        tracks = sorted(
+            (p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS),
+            key=_natural_sort_key,
+        )
+        if not tracks:
+            QtWidgets.QMessageBox.information(self, "No Audio Found", f"No audio files found in:\n{folder}")
+            return
+        self.batch_name_edit.setText(folder.name)
+        self._queue_files(tracks)
+
+    def _queue_files(self, paths: list[Path]) -> None:
+        album_name = self.batch_name_edit.text().strip() or "Batch"
+        base_out = resolve_documents_output_root() / album_name
+        existing_sources = {src for src, _ in self._batch_items}
+        for p in paths:
+            if p in existing_sources:
+                continue
+            out_dir = base_out / p.stem
+            row = self.batch_table.rowCount()
+            self.batch_table.insertRow(row)
+            self.batch_table.setItem(row, 0, QtWidgets.QTableWidgetItem(p.name))
+            self.batch_table.setItem(row, 1, QtWidgets.QTableWidgetItem("Queued"))
+            self.batch_table.setItem(row, 2, QtWidgets.QTableWidgetItem(str(p)))
+            self.batch_table.setItem(row, 3, QtWidgets.QTableWidgetItem(str(out_dir)))
+            self._batch_items.append((p, out_dir))
+        self.batch_status_lbl.setText(f"{len(self._batch_items)} track(s) queued.")
+
+    def _batch_clear(self) -> None:
+        if self._batch_thread is not None:
+            return
+        self._batch_items.clear()
+        self._batch_results.clear()
+        self.batch_table.setRowCount(0)
+        self.batch_progress.setValue(0)
+        self.batch_status_lbl.setText("Queue cleared.")
+
+    def _start_batch(self) -> None:
+        if self._batch_thread is not None or self._worker_thread is not None:
+            return
+        if not self._batch_items:
+            QtWidgets.QMessageBox.information(self, "Empty Queue", "Add songs or an album folder first.")
+            return
+
+        album_name = self.batch_name_edit.text().strip() or "Batch"
+        base_out = resolve_documents_output_root() / album_name
+        updated_items: list[tuple[Path, Path]] = []
+        for idx, (src, _) in enumerate(self._batch_items):
+            out_dir = base_out / src.stem
+            updated_items.append((src, out_dir))
+            self.batch_table.setItem(idx, 1, QtWidgets.QTableWidgetItem("Queued"))
+            self.batch_table.setItem(idx, 3, QtWidgets.QTableWidgetItem(str(out_dir)))
+        self._batch_items = updated_items
+        self._batch_results.clear()
+
+        self.batch_run_btn.setEnabled(False)
+        self.batch_cancel_btn.setEnabled(True)
+        self.run_btn.setEnabled(False)
+        self.batch_progress.setValue(0)
+
+        self._batch_worker = BatchWorker(
+            items=list(self._batch_items),
+            sep_settings=self._current_sep_settings(),
+            tx_settings=self._current_tx_settings(),
+        )
+        self._batch_worker.track_started.connect(self._on_batch_track_started)
+        self._batch_worker.track_progress.connect(self._on_batch_track_progress)
+        self._batch_worker.track_done.connect(self._on_batch_track_done)
+        self._batch_worker.track_failed.connect(self._on_batch_track_failed)
+        self._batch_worker.batch_finished.connect(self._on_batch_finished)
+        self._batch_thread = threading.Thread(target=self._batch_worker.run, daemon=True)
+        self._batch_thread.start()
+
+    def _cancel_batch(self) -> None:
+        if self._batch_worker is not None:
+            self._batch_worker.cancel_event.set()
+            self.batch_status_lbl.setText("Cancelling batch after current step...")
+            self.batch_cancel_btn.setEnabled(False)
+
+    @QtCore.Slot(int, str)
+    def _on_batch_track_started(self, idx: int, name: str) -> None:
+        self.batch_table.setItem(idx, 1, QtWidgets.QTableWidgetItem("Running..."))
+        msg = f"Track {idx + 1}/{len(self._batch_items)}: {name}"
+        self.batch_status_lbl.setText(msg)
+        self._append_log(f"[Batch] Starting {msg}")
+
+    @QtCore.Slot(int, float, str)
+    def _on_batch_track_progress(self, idx: int, frac: float, msg: str) -> None:
+        total = max(1, len(self._batch_items))
+        overall = ((idx + frac) / total) * 100.0
+        self.batch_progress.setValue(int(max(0, min(100, round(overall)))))
+        self.batch_table.setItem(idx, 1, QtWidgets.QTableWidgetItem(f"{int(frac * 100)}%"))
+        self.batch_status_lbl.setText(f"Track {idx + 1}/{total}: {msg}")
+
+    @QtCore.Slot(int, object)
+    def _on_batch_track_done(self, idx: int, res: PipelineResult) -> None:
+        self._batch_results[idx] = res
+        self.batch_table.setItem(idx, 1, QtWidgets.QTableWidgetItem("Done"))
+        self._last_result = res
+        self._populate_results(res)
+        self._refresh_saved_projects()
+
+    @QtCore.Slot(int, str)
+    def _on_batch_track_failed(self, idx: int, err: str) -> None:
+        self.batch_table.setItem(idx, 1, QtWidgets.QTableWidgetItem(f"Error: {err}"))
+        self._append_log(f"[Batch ERROR] Row {idx + 1}: {err}")
+
+    @QtCore.Slot(bool)
+    def _on_batch_finished(self, cancelled: bool) -> None:
+        if self._batch_thread is not None:
+            self._batch_thread.join(timeout=2.0)
+            self._batch_thread = None
+        if self._batch_worker is not None:
+            self._batch_worker.deleteLater()
+            self._batch_worker = None
+        self.batch_run_btn.setEnabled(True)
+        self.batch_cancel_btn.setEnabled(False)
+        self.run_btn.setEnabled(True)
+        if not cancelled:
+            self.batch_progress.setValue(100)
+            self.batch_status_lbl.setText(
+                f"Batch complete! Processed {len(self._batch_results)}/{len(self._batch_items)} tracks."
+            )
+        else:
+            self.batch_status_lbl.setText("Batch cancelled.")
+
+    def _on_batch_row_double_click(self, row: int, _col: int) -> None:
+        res = self._batch_results.get(row)
+        if res is not None:
+            self._last_result = res
+            self.retranscribe_btn.setEnabled(True)
+            self._populate_results(res)
+            self.tabs.setCurrentIndex(0)
 
     # ------------------------------------------------------------------ Populate Results
 
@@ -864,10 +1293,9 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         self._update_time_label(self._player.position(), dur_ms)
 
     def _on_player_state(self, state: QtMultimedia.QMediaPlayer.PlaybackState) -> None:
-        if state == QtMultimedia.QMediaPlayer.PlaybackState.PlayingState:
-            self.play_btn.setText("Pause")
-        else:
-            self.play_btn.setText("Play")
+        self.play_btn.setText(
+            "Pause" if state == QtMultimedia.QMediaPlayer.PlaybackState.PlayingState else "Play"
+        )
 
     def _update_time_label(self, pos_ms: int, dur_ms: int) -> None:
         def _fmt(ms: int) -> str:
@@ -936,7 +1364,7 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         dest, _ = QtWidgets.QFileDialog.getSaveFileName(
             self,
             "Save Sheet Music PDF",
-            str(Path.home() / f"{label}.pdf"),
+            str(resolve_documents_output_root() / f"{label}.pdf"),
             "PDF Files (*.pdf)",
         )
         if dest:
@@ -954,6 +1382,8 @@ class StemScribeWindow(QtWidgets.QMainWindow):
     def _open_stems_folder(self) -> None:
         if self._last_result:
             stems_dir = self._last_result.output_dir / "stems"
+            if not stems_dir.is_dir():
+                stems_dir = self._last_result.output_dir
             if stems_dir.is_dir():
                 QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(stems_dir)))
 
@@ -963,7 +1393,7 @@ class StemScribeWindow(QtWidgets.QMainWindow):
         dest, _ = QtWidgets.QFileDialog.getSaveFileName(
             self,
             f"Save {label} Audio",
-            str(Path.home() / src_wav.name),
+            str(resolve_documents_output_root() / src_wav.name),
             "WAV Audio (*.wav)",
         )
         if dest:
