@@ -9,6 +9,10 @@ models/*.safetensors
 models/*.part
 *.zip
 *.rar
+*.apk
+*.jks
+*.keystore
+keystore.properties
 android/.gradle/
 android/local.properties
 android/app/build/
